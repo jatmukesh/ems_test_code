@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>TM_ENABLE,QR_ENCODE_ENABLE,ENCODE_ENABLE,RD_TYPE_BT,LPS_ADC_TYPE,__USEKEILCOMPILE__,RD_TYPE_SERIAL,RD_EK32_PRINTER,RD_TYPE_SERIAL,PRINTER_58MM,PRINTER_BUFF_RAM,PRINTER_ENGLISH,PRINTER_DIRECT_NOR,PRINTER_AND_USB</Define>
               <Undefine></Undefine>
-              <IncludePath>..\Librarier\sdk;..\Librarier\core;..\Source;..\BSP;..\PDL;..\Code;..\USB;..\qrcode;..\MALLOC</IncludePath>
+              <IncludePath>..\Librarier\sdk;..\Librarier\core;..\Source;..\BSP;..\PDL;..\Code;..\USB;..\qrcode;..\MALLOC;..\ems_test_code</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -796,6 +796,21 @@
               <FileName>malloc.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\MALLOC\malloc.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>ems_test_code</GroupName>
+          <Files>
+            <File>
+              <FileName>ems_test_code.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ems_test_code\ems_test_code.c</FilePath>
+            </File>
+            <File>
+              <FileName>ems_test_code.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\ems_test_code\ems_test_code.h</FilePath>
             </File>
           </Files>
         </Group>

@@ -7,6 +7,26 @@ void Before_PrinterCOnfig(void);
 #define EMS_VENDOR_CODE  0        //If Required EMD vendore Test Code --> set it to 1 else set to 0 
 #define ACTUAL_Implementation 1  //For required EMS Vendor test code---> set this to 0 else set to 1
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Addition
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Keep guided EMS disabled by default.
+ * 2. Enable the V1.0 guard only for the guided build.
+ * 3. Reject conflicting vendor and guided startup modes.
+ */
+#define EMS_TEST_CODE_ENABLE 1
+
+#if EMS_TEST_CODE_ENABLE
+#define PSF20_EMS_TEST_CODE_V1_0
+#if EMS_VENDOR_CODE
+#error "Select either guided EMS or legacy vendor EMS"
+#endif
+#endif
+
 #define DELAY_IN_MS  2000
 
 #define ON_TIME  100

@@ -6,6 +6,21 @@
 #include <string.h>
 #include "LED_Status.h"
 #include "macros.h"
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Addition
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Include the guided test API only when its release guard is active.
+ * 2. Keep normal builds free of the guided module dependency.
+ * 3. Share one API across startup, tick and parser integration.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+#include "ems_test_code.h"
+extern uint8_t EMS_ReadPrintByte(uint8_t *l_byte);
+#endif
 #include "system.h"
 
 
@@ -27,6 +42,17 @@ extern _PDL		PRINTER_PDL;
 //extern void  MyPrintf(char *format, ...);
 //***************计算参数表**************************************************************
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Exclude production receipt identifiers.
+ * 2. Retain compile date and time for configuration.
+ * 3. Keep the original serial text in normal firmware.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 const char SelfTestSerial[]={"SN:32F06430081605\r"};
 #ifdef PRINTER_PROTOCOL
 const char SelfTestD_1[]={"Interface:serial\rProtocol1\r"};
@@ -43,10 +69,36 @@ const char Model_Arry[]={"Model:serial\r"};
 #endif
 
 
+#endif
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Use a stable guided configuration tag so rebuilds retain the image checksum.
+ * 2. Keep production and vendor timestamps unchanged.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+const char CompileDate[] = "SR588 EMS";
+const char CompileTime[] = " V1.0";
+#else
 const char CompileDate[] = __DATE__;
 const char CompileTime[] = __TIME__;
+#endif
 
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Exclude diagnostic strings and sample commands.
+ * 2. Preserve the shared font tables.
+ * 3. Keep all production self-test constants intact.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 const char SelfTestD_150[]={"serial Baud:150"};
 const char SelfTestD_300[]={"serial Baud:300"};
 const char SelfTestD_600[]={"serial Baud:600"};
@@ -126,6 +178,7 @@ const unsigned char  Barcodetest_S[]={0x1D,0x6B,0x49,14,0x7B,0x41,'4','0','0','0
 
 
 
+#endif
 const U32 CHAR_6X8_1[]={
 		0x00000000,0x00000000,0x0000FA00,0x00000000,0x00E000E0,0x00000000,0x28FE28FE,0x28000000,0x2454FE54,0x48000000,0xC4C81026,0x46000000,0x6C926A04,0x0A000000,0x0020C080,0x00000000,
 		0x38448200,0x00000000,0x00008244,0x38000000,0x4428FE28,0x44000000,0x1010FE10,0x10000000,0x00020C08,0x00000000,0x10101010,0x10000000,0x00000606,0x00000000,0x04081020,0x40000000,
@@ -919,6 +972,17 @@ void SetBarCodeBuffLine(unsigned short mLine)
 
 
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Remove the configuration dispatch table.
+ * 2. Avoid retaining serial configuration handlers.
+ * 3. Preserve original setup outside guided builds.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 void (*StandardSetPro[]) (unsigned char dat) =
 {
     SetPrtintDataBaud,
@@ -930,6 +994,7 @@ void (*StandardSetPro[]) (unsigned char dat) =
     SetPrintFont,
 };
 
+#endif
 void ProTraehdat(unsigned short rule)
 {
 #ifdef DEBUG_BT_MESSAGE_ENABLE	
@@ -1134,6 +1199,20 @@ unsigned int g_BatDisCount;
 
 void SysTickProFun(void)
 {
+	/*
+	 * Change Annotation
+	 * Author       : jatmukesh
+	 * Change Type  : Addition
+	 * Date         : 30-12-2026
+	 *
+	 * Logic Explanation:
+	 * 1. Run EMS key and sound timing once per shared 1 ms tick.
+	 * 2. Keep the ISR work inside the guarded module interface.
+	 * 3. Leave the normal tick path unchanged when guided mode is disabled.
+	 */
+	#ifdef PSF20_EMS_TEST_CODE_V1_0
+	EMS_Tick1ms();
+	#endif
 	gDelay1ms++;
 	g_sysTime++;
 	g_KeyTimeOutFlag++;
@@ -1172,6 +1251,28 @@ void SysTickProFun(void)
 //		return;
 //	}	
 	
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Keep the charging input and shared battery protection.
+ * 2. Skip production LED animations while EMS owns the indicators.
+ * 3. Retain the original charge path in other builds.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+	if (PRINTER_PDL.USB._GetUSBDet())
+	{
+		gPowerOFFCount = 0U;
+		if (PRINTER_PDL.SYS._GetChargeNCHRG())
+		{
+			g_BatDisCount = 0U;
+		}
+	}
+	else
+	{
+#else
 	if(g_LedPFlag == 0xA100)
 	{
 		if(g_LedCount > 500)
@@ -1217,6 +1318,7 @@ void SysTickProFun(void)
 				SetChargeLedStatus(g_PowerVol);//设置电量指示
 			#endif
 			
+#endif
 			if(g_PowerVol <= BATTERY_POWER_00)
 			{
 				//电量低自动关机
@@ -1225,7 +1327,19 @@ void SysTickProFun(void)
 				{
 					if(g_BatteryCount < 11000)
 					{
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Keep the low battery shutdown deadline.
+ * 2. Do not sound the production warning during EMS.
+ * 3. Leave shutdown and power protection intact.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 						PRINTER_PDL.SYS._BEEP_EN();
+#endif
 						return;
 					}
 					else
@@ -1249,6 +1363,18 @@ void SysTickProFun(void)
 			}			
 		}	
 	
+	/*
+	 * Change Annotation
+	 * Author       : jatmukesh
+	 * Change Type  : Modification
+	 * Date         : 30-12-2026
+	 *
+	 * Logic Explanation:
+	 * 1. Keep battery and thermal protection above this branch active.
+	 * 2. Suppress normal LEDs, key shutdown and alarm writes during guided tests.
+	 * 3. Preserve the complete ordinary post-boot tick path for other builds.
+	 */
+	#ifndef PSF20_EMS_TEST_CODE_V1_0
 	if(g_PowerFlag == 0xA5E3 )  //this flag set in Handler_main()
 	{
 		if(PRINTER_PDL.BT._GetConnect() == 0xA1) //check for BT connectivity
@@ -1309,6 +1435,8 @@ void SysTickProFun(void)
 		}
 	}
 
+	#endif
+
 
 	if(SysTickFlag == 0xAAAA)
 	{
@@ -1326,6 +1454,17 @@ void SysTickProFun(void)
 //const unsigned char ParSetlist[]={2,4,6,8,10,12,16};
 const unsigned char ItemIndexCount[]={6,11,4,2,2,7,3};
 unsigned short m_ProKeyValue;
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Do not enter the production key menu.
+ * 2. Keep the shared delay implementation.
+ * 3. Retain the original menu in other builds.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 void ProKeySetModel(void)
 {
 	unsigned short m_itemMax,i,j;
@@ -1435,6 +1574,7 @@ void ProKeySetModel(void)
 }
 
 
+#endif
 void  Delay1ms(unsigned short mdelay)
 {
 	__SETPRIMASK();
@@ -1997,9 +2137,67 @@ extern unsigned short g_PowerVol;
 RD_USART1_EN
 ****************************************************************************/
 void LedRun(void);
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Addition
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Stop timer driven printing with interrupts masked and pending IRQs cleared.
+ * 2. De-energize the strobe and motor drive before resetting parser state.
+ * 3. Discard the interrupted RAM job so it cannot resume after recovery.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+/*
+ * Function name    : EMS_StopPrinter
+ * Return Value     : None
+ * Input Parameters : None
+ * Local Variables  : l_primask
+ * Global Variables : Receive_count, g_Receive_count, g_Order_count, parser and motor state
+ * Description      : Stops active printing and discards the interrupted RAM job.
+ *                    Timer interrupts must not own a line while parser state is reset.
+ */
+void EMS_StopPrinter(void)
+{
+    uint32_t l_primask = get_primask();
+    __SETPRIMASK();
+    PRINTER_PDL.SYS._SystemPrintIRQ_DIS();
+    PRINTER_PDL.SYS._SystemPrintLineDat_DIS();
+    DisableTimer(TIM3);
+    NVIC_ICPR = (1U << TIM1_IRQn) | (1U << TIM2_IRQn) | (1U << TIM3_IRQn);
+    PRINTER_PDL.SYS._STB_ALL_CLEAR();
+    PRINTER_PDL.MOTO._MotoDisable();
+    PRINTER_PDL.SYS._Drive_Power_DIS();
+    s_PrinterMOTOPar.m_InFirstPrint = DISABLE_VAR;
+    s_PrinterMOTOPar.m_In_printing = DISABLE_VAR;
+    s_PrinterMOTOPar.m_MutualFlag = DISABLE_VAR;
+    s_PrinterMOTOPar.m_PrintLSbit = DISABLE_VAR;
+    s_PrinterMOTOPar.m_PrintLSbit_f = DISABLE_VAR;
+    s_PrinterMOTOPar.m_StopPrint = ENABLE_VAR;
+    s_PrinterMOTOPar.m_MotoRun = DISABLE_VAR;
+    s_PrinterMOTOPar.m_PrintEnd = ENABLE_VAR;
+    s_PrinterMOTOPar.m_MotoStep = 0U;
+    Receive_count = 0U;
+    g_Receive_count = 0U;
+    g_Order_count = 0U;
+    s_PrintOrderstr.m_DataFlag = 0U;
+    s_PrintOrderstr.m_GetdataPos = 0U;
+    g_BufferSwitch = 0U;
+    g_PrintStatusReg = 0U;
+    if (!l_primask)
+    {
+        __RESETPRIMASK();
+    }
+}
+#endif
+
 int Handler_main()
 {
 	unsigned char mbuf[64];
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+	uint8_t l_printByte;
+#endif
 	unsigned int i;
 	unsigned int POWER_ON_Counter;
 	 
@@ -2019,6 +2217,20 @@ int Handler_main()
 		Delay1ms(50);
 	#endif
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Guided startup leaves the buzzer silent for EMS_Init.
+ * 2. Retain the original startup tone for every other build.
+ * 3. Avoid delaying guided startup with a legacy sound pattern.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+		PRINTER_PDL.SYS._BEEP_DIS();
+#else
 		PRINTER_PDL.SYS._BEEP_EN();
 		Delay1ms(100);			
 		PRINTER_PDL.SYS._BEEP_DIS();
@@ -2031,6 +2243,7 @@ int Handler_main()
 	PRINTER_PDL.SYS._LED_Stauts_OFF();
 	
 	PRINTER_PDL.SYS._LED_Power_ON();
+#endif
 
 	while( PRINTER_PDL.SYS._GetKey_POW() == 0) //Scope of code optimization
 	{			
@@ -2431,6 +2644,18 @@ gTimer_Print = 60000;
 #ifdef DEBUG_CODE_L1
     MyPrintf("g_pinrtStb=%X\r\n",g_pinrtStb);
 #endif	
+	/*
+	 * Change Annotation
+	 * Author       : jatmukesh
+	 * Change Type  : Modification
+	 * Date         : 30-12-2026
+	 *
+	 * Logic Explanation:
+	 * 1. Disable LF-triggered dump and production self-test in guided mode.
+	 * 2. Preserve the complete shortcut for non-guided builds.
+	 * 3. Keep guided input inside the EMS sequence.
+	 */
+	#ifndef PSF20_EMS_TEST_CODE_V1_0
 	if(PRINTER_PDL.SYS._GetKey_LF() == 0)
 	{
 		Delay1ms(100);
@@ -2456,14 +2681,56 @@ gTimer_Print = 60000;
 
 		}
 	}
+	#endif
+
 #ifdef DEBUG 	//To hide Data in Consol port (Kajal:14 mar 2026  16:26)
 	printf("Star.....3..\r\n");
 #endif	
 	//=======================================
 
+	/*
+	 * Change Annotation
+	 * Author       : jatmukesh
+	 * Change Type  : Addition
+	 * Date         : 30-12-2026
+	 *
+	 * Logic Explanation:
+	 * 1. Initialize EMS after shared printer and sensor setup is complete.
+	 * 2. Enter the foreground state machine before parser work begins.
+	 * 3. Keep default and legacy startup ordering unchanged.
+	 */
+	#ifdef PSF20_EMS_TEST_CODE_V1_0
+	EMS_Init();
+	#endif
+
 	while (1)
 	{		
+
 ProcessStart:
+		/*
+		 * Change Annotation
+		 * Author       : jatmukesh
+		 * Change Type  : Addition
+		 * Date         : 30-12-2026
+		 *
+		 * Logic Explanation:
+		 * 1. Refresh paper sensing before servicing an EMS prompt or verdict.
+		 * 2. Call the state machine only at a fresh parser line boundary.
+		 * 3. Preserve parser scheduling when guided mode is disabled.
+		 */
+		#ifdef PSF20_EMS_TEST_CODE_V1_0
+		if (Receive_count != 0U)
+		{
+			g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+			g_LPSStatus = GetPaper();
+			g_PaperGapAD = PRINTER_PDL.SYS._PaperGapDet();
+			PRINTER_PDL.SYS._WDG_ReloadCounter();
+			if (EMS_RunTestSequence() != 0U)
+			{
+				continue;
+			}
+		}
+		#endif
 		__SETPRIMASK();
 		g_PrintStatusReg = PRASE_PROCESS;  //Set status as Prase_Process with interrupt masked
 		__RESETPRIMASK();
@@ -2518,7 +2785,20 @@ ProcessStart:
 		__SETPRIMASK();
 		g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet(); //Update g_PaperOutAD (inside INT mask)
 		__RESETPRIMASK();			
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Prevent ordinary output from overwriting guided EMS state.
+ * 2. Keep voltage, charging and protection calculations active.
+ * 3. Preserve this output in non-guided builds.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 		PrinterLPS();		//Called function (Low-prioritysensor handling function)
+#endif
 
 ProcessLoop:
 		if (p_ListPrease->m_PrintDir != PRINT_DIRECT_NOR) //Compute m_UPDown based on print direction and alignment
@@ -2542,8 +2822,40 @@ ProcessLoop:
 		//m_OrderSave = g_Order_count;
 		m_OrderSave = (*p_OcAndGDAdr);  //Order count
 	//增加 unicode码的处理
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Internal jobs contain ASCII and line endings.
+ * 2. Skip the production Unicode preprocessor.
+ * 3. Read the next byte directly from RAM.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 	ProUnicodeChar();   //Pre-process unicode sequence 
+#endif
+		#ifdef PSF20_EMS_TEST_CODE_V1_0
+		if (EMS_ReadPrintByte(&l_printByte) == 0U)
+		{
+			goto ProcessStart;
+		}
+		m_GetData = l_printByte;
+		#else
 		m_GetData = PrinterCore();//得到打印命令   //IMP: fetch the next input byte from the active input source (RAM buffer / flash / USB / dump buffer).
+		/*
+		 * Change Annotation
+		 * Author       : jatmukesh
+		 * Change Type  : Modification
+		 * Date         : 30-12-2026
+		 *
+		 * Logic Explanation:
+		 * 1. Read guided bytes through the EMS-owned RAM accessor.
+		 * 2. Restart the parser on an incomplete or cancelled read.
+		 * 3. Preserve the original printer source in legacy builds.
+		 */
+		#endif // legacy flow
             //PrinterCore() returns one byte at a time
 #ifdef DEBUG_CHAR_PRINTING
    // MyPrintf("\r\nm_GetData=%X\t\t From PrintCore\r\n",m_GetData);
@@ -2561,6 +2873,17 @@ ProcessLoop:
     MyPrintf("g_DumpReceiveFlage=%X\r\n",g_DumpReceiveFlage);
 #endif		
 		
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Keep spaces in internal receipts.
+ * 2. Exclude dump-mode byte processing.
+ * 3. Retain the original dump behavior in other modes.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 		if(g_DumpReceiveFlage == 0xAAAA) //Dump receive flag suppression of spaces
 		{
 			if(m_GetData == 0x20)
@@ -2571,11 +2894,37 @@ ProcessLoop:
 				}
 			}
 		}
+#endif
 Process_In_Loop:
 #ifdef DEBUG_CODE_L1
     MyPrintf("PILm_GetData=%X\r\n",m_GetData);
 #endif		
 		m_ProcessFlag = PROCESS_CONTINUE;//默认为继续取命令
+		/*
+		 * Change Annotation
+		 * Author       : jatmukesh
+		 * Change Type  : Modification
+		 * Date         : 30-12-2026
+		 *
+		 * Logic Explanation:
+		 * 1. Accept printable 7-bit ASCII and CR/LF in guided mode.
+		 * 2. Discard external command and special-data dispatch bytes.
+		 * 3. Preserve the original parser completely for non-guided builds.
+		 */
+		#ifdef PSF20_EMS_TEST_CODE_V1_0
+		if ((m_GetData >= 0x20) && (m_GetData <= 0x7E))
+		{
+			m_ProcessStatus = __PrcessCharCh();
+		}
+		else if ((m_GetData == 0x0A) || (m_GetData == 0x0D))
+		{
+			m_ProcessStatus = __OAOD_Order();
+		}
+		else
+		{
+			m_ProcessStatus = PROCESS_CONTINUE;
+		}
+		#else /* legacy flow */
 		if(m_GetData > 0x1F) //If this true then its a printable character (check in ASCII table for 1F above this printed character)
 		{ 
 			m_ProcessStatus = __PrcessCharCh();  //Turns char into dot-maps and appends to buffer
@@ -2618,6 +2967,8 @@ Process_In_Loop:
 #endif				
 			}
 		}
+		#endif
+
 		if(m_ProcessStatus == PROCESS_START)
 		{
 #ifdef DEBUG_CHAR_PRINTING
@@ -2753,7 +3104,20 @@ Process_In_Loop:
 			//但是标志还在，再打印曲线时会出现错误
 			g_CurveCountFlag = 0;//清曲线打印标志， //Clear curve flag
 			#ifdef PRINTER_AND_USB
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ *
+ * Logic Explanation:
+ * 1. Prevent ordinary output from overwriting guided EMS state.
+ * 2. Keep voltage, charging and protection calculations active.
+ * 3. Preserve this output in non-guided builds.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 			returnstatus(0); //For USB build to send status to host
+#endif
 			
 			#endif
 			__SETPRIMASK();
@@ -2776,7 +3140,29 @@ Process_In_Loop:
 				//等待当前行打印完成后可以继续打印
 				while(s_PrinterMOTOPar.m_MutualFlag != ENABLE_VAR)//判断是否切换数据
 				{ //then wait until m_MutualFlag == ENABLE_VAR by repeatedly calling
+				/*
+				 * Change Annotation
+				 * Author       : jatmukesh
+				 * Change Type  : Addition
+				 * Date         : 30-12-2026
+				 *
+				 * Logic Explanation:
+				 * 1. Check for EMS cancellation during the printer handshake.
+				 * 2. Abandon the pending parser line at the existing line boundary.
+				 * 3. Leave non-guided wait behavior unchanged.
+				 */
+				#ifdef PSF20_EMS_TEST_CODE_V1_0
+				PRINTER_PDL.SYS._WDG_ReloadCounter();
+				g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+				g_LPSStatus = GetPaper();
+				g_PaperGapAD = PRINTER_PDL.SYS._PaperGapDet();
+				if (EMS_RunTestSequence() != 0U)
+				{
+					goto ProcessStart;
+				}
+				#else
 					SaveDataToFlash(); //This appears to synchronize before allowing print to proceed
+				#endif
 				}
 				s_PrinterMOTOPar.m_MutualFlag = DISABLE_VAR;//取消切换标志
 #ifdef DEBUG  //2nd Log
@@ -2792,7 +3178,29 @@ Process_In_Loop:
 #endif				
 				while(s_PrinterMOTOPar.m_StopPrint == DISABLE_VAR)//
 				{ //wait while m_stopPrint == DISABLE_VAR
+				/*
+				 * Change Annotation
+				 * Author       : jatmukesh
+				 * Change Type  : Addition
+				 * Date         : 30-12-2026
+				 *
+				 * Logic Explanation:
+				 * 1. Check for EMS cancellation during the printer handshake.
+				 * 2. Abandon the pending parser line at the existing line boundary.
+				 * 3. Leave non-guided wait behavior unchanged.
+				 */
+				#ifdef PSF20_EMS_TEST_CODE_V1_0
+				PRINTER_PDL.SYS._WDG_ReloadCounter();
+				g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+				g_LPSStatus = GetPaper();
+				g_PaperGapAD = PRINTER_PDL.SYS._PaperGapDet();
+				if (EMS_RunTestSequence() != 0U)
+				{
+					goto ProcessStart;
+				}
+				#else
 					SaveDataToFlash();  //Again calling this function while waiting
+				#endif
 				}
 #ifdef DEBUG_CODE_L1
     MyPrintf("FP_g_PrintStatusReg=%X\r\n",g_PrintStatusReg);
@@ -2819,7 +3227,29 @@ Process_In_Loop:
 #endif					
 					while(s_PrinterMOTOPar.m_MutualFlag != ENABLE_VAR)//判断是否切换数据
 					{//wait again for m_MutualFlag handshaking to finish
+				/*
+				 * Change Annotation
+				 * Author       : jatmukesh
+				 * Change Type  : Addition
+				 * Date         : 30-12-2026
+				 *
+				 * Logic Explanation:
+				 * 1. Check for EMS cancellation during the printer handshake.
+				 * 2. Abandon the pending parser line at the existing line boundary.
+				 * 3. Leave non-guided wait behavior unchanged.
+				 */
+				#ifdef PSF20_EMS_TEST_CODE_V1_0
+				PRINTER_PDL.SYS._WDG_ReloadCounter();
+				g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+				g_LPSStatus = GetPaper();
+				g_PaperGapAD = PRINTER_PDL.SYS._PaperGapDet();
+				if (EMS_RunTestSequence() != 0U)
+				{
+					goto ProcessStart;
+				}
+				#else
 						SaveDataToFlash();
+				#endif
 					}
 					s_PrinterMOTOPar.m_MutualFlag = DISABLE_VAR;//取消切换标志
 
@@ -3275,6 +3705,17 @@ Pro_printDataList_EX:
 #ifdef DEBUG_ProcessMotoLineData   
 	     MyPrintf("A36\r\n");
 #endif		
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Skip QR and barcode row counters.
+ * 2. Keep the motor stop and strobe paths shared.
+ * 3. Preserve the original row counters for production.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 		if(g_QR_enable == 0xA123)
 		{
 #ifdef DEBUG_ProcessMotoLineData   
@@ -3289,6 +3730,7 @@ Pro_printDataList_EX:
 #endif			
 			g_BarCode_SpaceCount++;
 		}
+#endif
 		//*********************************************
 		//判断停止打印
 		if(s_PrinterMOTOPar.m_PrintEnd == ENABLE_VAR)
@@ -3676,7 +4118,21 @@ void SendDICLK(unsigned short u16_data)
 	  MyPrintf((char *)"*15-u16D=%x,SBC=%d\r\n",u16_data,SendBuffer_counter);
 #endif	
 	unsigned short mdat; 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Combine only text and line data in guided mode.
+ * 2. Exclude QR and barcode overlays.
+ * 3. Keep the same dot count and head timing.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+	mdat = u16_data | p_ListParmeters->m_LineProArry[SendBuffer_counter];
+#else
 	mdat = (u16_data | *(p_ListParmeters->m_LineProArry + SendBuffer_counter))|g_QRCodeBuffer[SendBuffer_counter]|g_BarCodeBuffer[SendBuffer_counter];
+#endif
 	//u16_data -->Base Data (Often 0 for padding)
 #ifdef DEBUG_CODE_L1
 	  MyPrintf((char *)"*15-mdat=%x\r\n",mdat);
@@ -3928,6 +4384,17 @@ void OneLinePrintDataSend(void)
 	   MyPrintf("*14-QREn=%x, BREn=%x\r\n",g_QR_enable,g_BarCode_enable);
 #endif
 //---------------清除中断标志----------------------------------------
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Skip the two overlay buffers and their row generators.
+ * 2. Keep text rasterization and line transmission active.
+ * 3. Preserve all production overlays.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 	for(i=0;i<48;i++) //Clears 48 bytes of QR & barcode buffers (48bytes * 8 bits = 384 dots ----> one full horizontal print line)
 	{ 
 		g_QRCodeBuffer[i] = 0;
@@ -3968,6 +4435,7 @@ void OneLinePrintDataSend(void)
 
 //-------------禁止中断------------------------------------------
 
+#endif
 	SendBuffer_counter = 0;
 	g_lineBitCount = 0;
 	g_SendFlag = DATA_IN_SEND;
@@ -4653,6 +5121,17 @@ void OneLinePrintDataSend(void)
 #endif	
 }
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Omit the legacy diagnostic receipt and configuration actions.
+ * 2. Keep the guided report as the only self-test.
+ * 3. Preserve the paper sensor routines.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 extern unsigned char bt_name[15];
 extern 	uint8_t chip_id[6];
 void SetStringTobuffer(char * buf)
@@ -5096,6 +5575,7 @@ void SetPrtintDataBaud(unsigned char baudvalue)
 	}
 }
 //对射光电
+#endif
 unsigned short GetDETPaper(void)
 {
 	unsigned short dat;

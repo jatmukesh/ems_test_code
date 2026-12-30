@@ -701,8 +701,20 @@ unsigned int __DC2_40_Order(void)
 extern void SetSelftestData(void);
 unsigned int __DC2_54_Order(void)
 {
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Exclude the production self-test command.
+ * 2. Keep the parser return convention.
+ * 3. Retain legacy command dispatch outside guided builds.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 	SetSelftestData();
 
+#endif
 	return PROCESS_CONTINUE;
 }
   /*********************************************************************************************************

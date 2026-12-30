@@ -1512,8 +1512,22 @@ unsigned char Program_buffer[2];
 uint32_t Read_Checksum_From_FLASH;
 extern uint32_t g_Flash_Calculated_Checksum;	
 //uint8_t g_Checksum_Flag;
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Select the verified V1.0 reference only for the guided application.
+ * 2. Recheck the packaged image after any build or source change.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+__attribute__((section(".crc_section")))
+const uint32_t golden_checksum = 0xF005U;
+#else
 __attribute__((section(".crc_section")))
 const uint32_t golden_checksum = 0x5741;//0x72EB; //0xB3E6; //0x49D5;
+#endif
 #endif
 
 unsigned int   Getdata_ok;

@@ -1,6 +1,20 @@
 #include "ReceiveBufferPro.h"
 #include "PDL.h"
 #include "macros.h"
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Addition
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Include guided printer services only in the selected build.
+ * 2. Keep normal printer compilation independent of the EMS module.
+ * 3. Provide the saved-mask accessor for guided byte consumption.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+#include "../ems_test_code/ems_test_code.h"
+#include "misc.h"
+#endif
 
 extern unsigned short	g_MotoAll;//电机走步索引
 extern _PDL		PRINTER_PDL ;
@@ -731,17 +745,55 @@ extern unsigned int gPowerOFFCount;
 extern unsigned short  g_KeyTimeOutFlag;
 
 extern unsigned short g_PaperOutAD,g_PaperGapAD;
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Addition
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Declare the shared paper conversion for guided idle refresh.
+ * 2. Refresh the cached ADC value before conversion.
+ * 3. Keep the declaration out of other builds.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+extern unsigned short GetPaper(void);
+#endif
+
 unsigned char g_ProHeadBuf[2048];
 extern unsigned int g_SetModel1ms;
 extern unsigned short g_SetModelFlag;
 unsigned int gTimer_Print;
 extern	unsigned short g_pinrtStb;
 extern unsigned char g_SelfRunFlag;//自检运行标志
+/*
+ * Function name    : PrinterCore_RAM
+ * Return Value     : unsigned char | Printer byte, or 0 on guided cancellation
+ * Input Parameters : None
+ * Local Variables  : unsigned short count, U8 m_OrderData, m_KeyValue,
+ *                    guided uint8_t l_idlePowerCleaned, uint32_t l_primask
+ * Global Variables : Receive buffer, motor status, paper sensors, printer PDL
+ * Description      : Consume RAM printer bytes and service guided idle waits.
+ * Hardware Limits  : Refresh sensors and watchdog while idle; do not cut power
+ *                    until stop, print-end and inactive-motor flags agree.
+ */
 unsigned char PrinterCore_RAM(void)
 {
 	//unsigned int VoltagCalTemp;
 	unsigned short count;
 	U8	m_OrderData,m_KeyValue;
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Track cleanup only for this idle wait.
+ * 2. Wait for the previous motor cycle to finish.
+ * 3. Do not repeat the power sequence while waiting for a key.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+	uint8_t l_idlePowerCleaned = 0U;
+#endif
 //	unsigned int SendAddr;	
 //	unsigned char data;
 
@@ -755,6 +807,17 @@ PrinterCore_loop:
 		if(Receive_count == 0)
 		{
 
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Keep production idle indicators and flow control out of EMS.
+ * 2. Leave serial callbacks disconnected.
+ * 3. Refresh only the internal print job below.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 			PRINTER_PDL.SERVICE._PrinterIdle();
 
 			PRINTER_PDL.SYS._LED_Stauts_OFF();
@@ -775,8 +838,45 @@ PrinterCore_loop:
 			
 
 			//*****************************
+#endif
 			while(Receive_count == 0)
 			{
+
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Service the watchdog and sensors while waiting.
+ * 2. Disable drive power only after the motor stops.
+ * 3. Run the guided sequence before waking the printer.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+				if (l_idlePowerCleaned == 0U &&
+					s_PrinterMOTOPar.m_StopPrint == ENABLE_VAR &&
+					s_PrinterMOTOPar.m_PrintEnd == ENABLE_VAR &&
+					s_PrinterMOTOPar.m_In_printing != ENABLE_VAR)
+				{
+					PRINTER_PDL.SYS._STB_ALL_CLEAR();
+					PRINTER_PDL.SYS._Drive_Power_DIS();
+					PRINTER_PDL.SYS._POWER_DIS();
+					l_idlePowerCleaned = 1U;
+				}
+				PRINTER_PDL.SYS._WDG_ReloadCounter();
+				g_PowerVol = PRINTER_PDL.ADC._GetDriveVoltage();
+				g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+				g_LPSStatus = GetPaper();
+				g_PaperGapAD = PRINTER_PDL.SYS._PaperGapDet();
+				if (EMS_RunTestSequence() != 0U)
+				{
+					return 0U;
+				}
+				if (Receive_count != 0U)
+				{
+					g_CurrentVol = PRINTER_PDL.SYS._GetCurVoltageLevel();
+				}
+#else
 				count = count;
 				
 			
@@ -1022,6 +1122,7 @@ PrinterCore_loop:
 					
 					#endif						
 				}
+#endif
 			}   //while() ends
 
 	//		printf("Vol-1:%d\r\n",g_CurrentVol);	
@@ -1044,7 +1145,31 @@ PrinterCore_loop:
 			{
 				//温度过高 延迟2s
 				
-				Delay1ms(2000);			
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Preserve the original temperature delay.
+ * 2. Check for abort during each millisecond.
+ * 3. Return control to the parser on cancellation.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+				for (count = 0U; count < 2000U; ++count)
+				{
+					PRINTER_PDL.SYS._WDG_ReloadCounter();
+					g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+					g_LPSStatus = GetPaper();
+					if (EMS_RunTestSequence() != 0U)
+					{
+						return 0U;
+					}
+					Delay1ms(1);
+				}
+#else
+				Delay1ms(2000);
+#endif
 				
 			}
 			PRINTER_PDL.SYS._POWER_EN();
@@ -1053,7 +1178,31 @@ PrinterCore_loop:
 				PRINTER_PDL.SYS._Drive_Power_Trig();  //PRT_PWR_EN pin HIGH (GPIO44 PC12)
 			}			
 	
-			Delay1ms(500);			
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Retain the print power settling time.
+ * 2. Monitor the abort request throughout wake-up.
+ * 3. Keep the watchdog serviced.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+			for (count = 0U; count < 500U; ++count)
+			{
+				PRINTER_PDL.SYS._WDG_ReloadCounter();
+				g_PaperOutAD = PRINTER_PDL.SYS._PaperOutDet();
+				g_LPSStatus = GetPaper();
+				if (EMS_RunTestSequence() != 0U)
+				{
+					return 0U;
+				}
+				Delay1ms(1);
+			}
+#else
+			Delay1ms(500);
+#endif
 			#ifdef PRO_PRINT_HEAD_TYPE 
 			if(s_PrintOrderstr.m_GetdataPos)
 			{
@@ -1067,9 +1216,31 @@ PrinterCore_loop:
 //	SaveDataToFlash();
 		if(Receive_count != 0)  //Modification: This if can be go in if-else ladder
 		{
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Consume one byte under interrupt protection.
+ * 2. Restore the saved interrupt mask.
+ * 3. Keep the original ring index update.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+			{
+				uint32_t l_primask = get_primask();
+				__SETPRIMASK();
+				Receive_count--;
+				if (l_primask == 0U)
+				{
+					__RESETPRIMASK();
+				}
+			}
+#else
 			__SETPRIMASK();   // 使能串口1中断
 			Receive_count--;
 			__RESETPRIMASK();//禁止串口1中断
+#endif
 
 			m_OrderData = receive_bufer[g_Order_count++];
 			g_Order_count &= MASK_DATA;
@@ -1080,7 +1251,17 @@ PrinterCore_loop:
 			{
 				g_ReturnBusy &= 0xFB;
 				
-				#ifdef PRINTER_AND_USB
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Leave USB endpoints disconnected.
+ * 2. Consume only internal RAM bytes.
+ * 3. Preserve normal endpoint flow control outside EMS.
+ */
+#if defined(PRINTER_AND_USB) && !defined(PSF20_EMS_TEST_CODE_V1_0)
 				if(g_ReceiveBusyFlag == 0xAAAA)
 				{
 					g_ReceiveBusyFlag = 0;
@@ -1100,9 +1281,23 @@ PrinterCore_loop:
 	}
 	else
 	{
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Reject special input in guided mode.
+ * 2. Do not advance the external data pointer.
+ * 3. Signal cancellation to the parser.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+		return 0U;
+#else
 		m_OrderData = *s_PrintOrderstr.pSpecialposition++;
 		s_PrintOrderstr.m_GetdataPos--;
 		s_PrintOrderstr.m_DataFlag = 0xff;
+#endif
 		
 	}
 	return m_OrderData;
@@ -1110,6 +1305,44 @@ PrinterCore_loop:
 
 
 extern unsigned short gTimer_1ms;
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Addition
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Reuse the established RAM reader for guided internal jobs.
+ * 2. Return cancellation separately from valid byte data.
+ * 3. Keep the PrinterCore_RAM signature available to shared callers.
+ */
+#ifdef PSF20_EMS_TEST_CODE_V1_0
+/*
+ * Function name    : EMS_ReadPrintByte
+ * Return Value     : uint8_t | 1 for a valid byte, 0 for cancellation
+ * Input Parameters : uint8_t *l_byte
+ * Local Variables  : unsigned char l_data
+ * Global Variables : Existing RAM printer state through PrinterCore_RAM
+ * Description      : Read one internal RAM byte without fabricating data.
+ * Hardware Limits  : PrinterCore_RAM may wait for paper and service printer timing.
+ */
+uint8_t EMS_ReadPrintByte(uint8_t *l_byte)
+{
+	unsigned char l_data;
+
+	if (l_byte == 0)
+	{
+		return 0U;
+	}
+	l_data = PrinterCore_RAM();
+	if (l_data == 0U)
+	{
+		return 0U;
+	}
+	*l_byte = (uint8_t)l_data;
+	return 1U;
+}
+#endif
+
 unsigned char PrinterCore_USART1(unsigned char * ScanDat)
 {
 	PRINTER_PDL.SYS._WDG_ReloadCounter();
@@ -1172,6 +1405,17 @@ unsigned char GetUpdata(unsigned char * p_dat)
 *			unsigned char GetdataPos   从缓冲区取数据还是从别的特定的地方取数据
 *			pSpecialposition 得到特别数据的缓冲区
 ****************************************************************************/
+/*
+ * Change Annotation
+ * Author       : jatmukesh
+ * Change Type  : Modification
+ * Date         : 30-12-2026
+ * Logic Explanation:
+ * 1. Use the RAM reader exclusively for internal jobs.
+ * 2. Remove the flash reader entry to the legacy key menu.
+ * 3. Preserve the original flash path in production.
+ */
+#ifndef PSF20_EMS_TEST_CODE_V1_0
 unsigned char PrinterCore_Flash(void)
 {
 
@@ -1352,6 +1596,7 @@ PrinterCore_loop:
 	}
 	return m_OrderData;
 }
+#endif
 /*********************************************************************************************************
 ** Function name:    unsigned short SaveDataToFlash(void)
 ** Descriptions:     根据端口接收到的数据多少存储数据到flash,每次最多写一页的数据到flash中
