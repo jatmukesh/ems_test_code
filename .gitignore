@@ -1,0 +1,18 @@
+# Keil build output and local debugger state
+/MDK/Objects/
+/MDK/Listings/
+/OUTPUT/
+/MDK/*.uvguix.*
+/MDK/JLinkLog.txt
+/MDK/JLinkSettings.ini
+
+# Generated images and packages. Keep bootloader HEX and build tools.
+/MDK/hex/*.bin
+/MDK/hex/*.zip
+/MDK/hex/app/*.hex
+/MDK/hex/app/*.bin
+/MDK/hex/boot/V2_Bootloader.bin
+
+*.lnk
+*.TMP
+*.Bak
